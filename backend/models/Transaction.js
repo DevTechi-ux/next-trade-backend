@@ -33,7 +33,7 @@ const Transaction = sequelize.define('Transaction', {
     type: DataTypes.STRING,
     allowNull: true,
   },
-  accountNumber: {
+  accountInformation: {
     type: DataTypes.STRING,
     allowNull: true,
   },

@@ -8,6 +8,7 @@ const {
   requestWithdrawal,
 } = require('../controllers/userController');
 const { protect } = require('../middleware/authMiddleware');
+const { uploadDepositImage } = require('../middleware/uploadMiddleware'); // Import upload middleware
 
 // Public routes
 router.post('/register', registerUser);
@@ -15,7 +16,7 @@ router.post('/login', authUser);
 
 // Private routes
 router.route('/profile').get(protect, getUserProfile);
-router.route('/wallet/deposit').post(protect, requestDeposit);
+router.route('/wallet/deposit').post(protect, uploadDepositImage.single('depositImage'), requestDeposit); // Apply upload middleware
 router.route('/wallet/withdraw').post(protect, requestWithdrawal);
 
 module.exports = router;

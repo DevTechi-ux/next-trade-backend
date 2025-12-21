@@ -56,7 +56,7 @@ const Dashboard = () => {
         <div className="flex-1">
           {/* Header */}
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-            <div className="text-2xl font-bold">USER: {user?.username || 'EG12345'}</div>
+            <div className="text-2xl font-bold">USER: {user?.name || 'Admin'} / {user?.id}</div>
         <div className="flex flex-col sm:flex-row gap-4 items-center">
           <div className="flex items-center gap-2">
             <input

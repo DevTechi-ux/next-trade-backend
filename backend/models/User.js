@@ -15,10 +15,13 @@ const User = sequelize.define('User', {
   email: {
     type: DataTypes.STRING,
     allowNull: false,
-    unique: true,
     validate: {
       isEmail: true,
     },
+  },
+  phone: {
+    type: DataTypes.STRING,
+    allowNull: true,
   },
   password: {
     type: DataTypes.STRING,
@@ -43,15 +46,7 @@ const User = sequelize.define('User', {
         user.password = await bcrypt.hash(user.password, salt);
       }
     },
-        afterCreate: async (user, options) => {
-          // Import Wallet from the main db object
-          const { Wallet } = require('./index');
-          if (Wallet) {
-            await Wallet.create({ userId: user.id, balance: 0 }, { transaction: options.transaction });
-          } else {
-            console.error('Wallet model not available during afterCreate hook for User.');
-          }
-        },  },
+  },
   timestamps: true,
 });
 

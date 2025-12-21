@@ -10,7 +10,6 @@ const Instrument = sequelize.define('Instrument', {
   symbol: {
     type: DataTypes.STRING,
     allowNull: false,
-    unique: true,
   },
   name: {
     type: DataTypes.STRING,

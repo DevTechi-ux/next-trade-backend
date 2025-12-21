@@ -1,39 +1,82 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import api from "../../lib/api";
 
 export default function ActionLogs() {
   const [search, setSearch] = useState("");
+  const [actionLogs, setActionLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const tableHeaders = ["Date", "UserID", "By", "Message"];
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1);
+  const [logsPerPage] = useState(10); // Number of logs per page
 
-  // Demo data matching the image
-  const logs = [
-    {
-      date: "08/12/25 Sun, 02:21:40 PM",
-      userId: "EG12345",
-      by: "EASYGROW",
-      message: "Auto Deposit: 10,000.00 (UPI: 1234567890@axl) - TxnID: T1234567890"
-    },
-    {
-      date: "08/12/25 Sun, 02:21:40 PM",
-      userId: "EG12345",
-      by: "EASYGROW",
-      message: "Auto Deposit: 10,000.00 (UPI: 1234567890@axl) - TxnID: T1234567890"
-    },
-    {
-      date: "08/12/25 Sun, 02:21:40 PM",
-      userId: "EG12345",
-      by: "EASYGROW",
-      message: "Auto Deposit: 10,000.00 (UPI: 1234567890@axl) - TxnID: T1234567890"
-    }
-  ];
+  const tableHeaders = ["Date", "UserID", "By", "Remarks"];
+
+  useEffect(() => {
+    const fetchActionLogs = async () => {
+      setLoading(true);
+      try {
+        const { data } = await api.get("/admin/actionlogs"); // Assuming this endpoint exists
+        setActionLogs(data); // Assuming data is an array of logs
+      } catch (error) {
+        console.error("Error fetching action logs:", error);
+        setActionLogs([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchActionLogs();
+  }, []); // Empty dependency array means this runs once on mount
 
   // Filter logs based on search input
-  const filteredLogs = logs.filter(log => 
+  const filteredLogs = actionLogs.filter(log => 
     log.date.toLowerCase().includes(search.toLowerCase()) ||
     log.userId.toLowerCase().includes(search.toLowerCase()) ||
     log.by.toLowerCase().includes(search.toLowerCase()) ||
-    log.message.toLowerCase().includes(search.toLowerCase())
+    log.remarks.toLowerCase().includes(search.toLowerCase())
   );
+
+  if (loading) {
+    return (
+      <div className="p-6 bg-gray-900 min-h-screen text-white flex items-center justify-center">
+        Loading action logs...
+      </div>
+    );
+  }
+
+  if (filteredLogs.length === 0 && !loading) {
+    return (
+      <div className="p-6 bg-gray-900 min-h-screen text-white flex items-center justify-center">
+        No action logs found.
+      </div>
+    );
+  }
+
+  // Pagination states
+  // const [currentPage, setCurrentPage] = useState(1);
+  // const [logsPerPage] = useState(10); // Number of logs per page
+
+  // Get current logs for pagination
+  const indexOfLastLog = currentPage * logsPerPage;
+  const indexOfFirstLog = indexOfLastLog - logsPerPage;
+  const currentLogs = filteredLogs.slice(indexOfFirstLog, indexOfLastLog);
+
+  const totalPages = Math.ceil(filteredLogs.length / logsPerPage);
+
+  const paginate = (pageNumber) => setCurrentPage(pageNumber);
+
+  const nextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1);
+    }
+  };
+
+  const prevPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1);
+    }
+  };
 
   return (
     <div className="p-6 text-white bg-gray-900 min-h-screen">
@@ -64,13 +107,13 @@ export default function ActionLogs() {
         </button>
 
         {/* Dropdown */}
-        <select className="bg-gray-900 px-4 py-3 rounded border border-gray-700 text-gray-300 w-80">
+        {/* <select className="bg-gray-900 px-4 py-3 rounded border border-gray-700 text-gray-300 w-80">
           <option>Select an option</option>
           <option>Manual Withdrawal</option>
           <option>Auto Withdrawal</option>
           <option>Manual Deposit</option>
           <option>Auto Deposit</option>
-        </select>
+        </select> */}
       </div>
 
       {/* Search Input */}
@@ -96,19 +139,19 @@ export default function ActionLogs() {
           </thead>
 
           <tbody>
-            {filteredLogs.length === 0 ? (
+            {currentLogs.length === 0 ? (
               <tr>
                 <td colSpan={tableHeaders.length} className="p-4 text-center text-gray-400">
                   No logs found
                 </td>
               </tr>
             ) : (
-              filteredLogs.map((row, i) => (
+              currentLogs.map((row, i) => (
                 <tr key={i} className="border-b border-gray-700 hover:bg-gray-800/50">
                   <td className="p-3 whitespace-nowrap">{row.date}</td>
                   <td className="p-3 whitespace-nowrap">{row.userId}</td>
                   <td className="p-3 whitespace-nowrap">{row.by}</td>
-                  <td className="p-3">{row.message}</td>
+                  <td className="p-3">{row.remarks}</td>
                 </tr>
               ))
             )}
@@ -117,11 +160,27 @@ export default function ActionLogs() {
       </div>
 
       {/* Pagination */}
-      <div className="flex items-center gap-6 mt-4 text-gray-300">
-        <button className="hover:text-white">Previous</button>
-        <span>Page 1</span>
-        <button className="hover:text-white">Next</button>
-      </div>
+      {totalPages > 1 && (
+        <div className="flex justify-center items-center space-x-2 mt-6">
+          <button
+            onClick={prevPage}
+            disabled={currentPage === 1}
+            className="px-4 py-2 rounded-lg bg-gray-700 hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Previous
+          </button>
+          <span className="text-gray-300">
+            Page {currentPage} of {totalPages}
+          </span>
+          <button
+            onClick={nextPage}
+            disabled={currentPage === totalPages}
+            className="px-4 py-2 rounded-lg bg-gray-700 hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Next
+          </button>
+        </div>
+      )}
     </div>
   );
 }

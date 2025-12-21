@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { FaSearch } from 'react-icons/fa';
 import UserDetails from '../../components/Admin/UserDetails';
+import { useAuth } from '../../contexts/AuthContext';
 
 const Position = () => {
+  const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   // Sample data - replace with actual API data
   const positions = [
@@ -39,7 +41,7 @@ const Position = () => {
               {/* USER CARD */}
               <div className="bg-[#1b2a38] p-5 rounded-xl w-[200px] shadow">
                 <p className="text-sm opacity-70">User</p>
-                <h1 className="text-2xl font-bold mt-1">EG12345</h1>
+                <h1 className="text-2xl font-bold mt-1">{user.name} / {user.id}</h1>
               </div>
 
               {/* OPEN PNL */}

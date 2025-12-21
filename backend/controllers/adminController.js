@@ -81,9 +81,9 @@ const approveTransaction = async (req, res) => {
         throw new Error('Pending transaction not found or already processed.');
       }
 
-      const userWallet = await Wallet.findOne({ where: { userId: transaction.userId }, transaction: t, lock: t.LOCK.UPDATE });
+      let userWallet = await Wallet.findOne({ where: { userId: transaction.userId }, transaction: t, lock: t.LOCK.UPDATE });
       if (!userWallet) {
-        throw new Error('Wallet associated with the transaction user not found.');
+        userWallet = await Wallet.create({ userId: transaction.userId, balance: 0 }, { transaction: t });
       }
 
       if (transaction.type === 'deposit') {
@@ -100,7 +100,16 @@ const approveTransaction = async (req, res) => {
       await userWallet.save({ transaction: t });
       await transaction.save({ transaction: t });
 
-      return { message: `Transaction approved successfully. New balance: ${userWallet.balance}` };
+      const updatedUser = await User.findByPk(transaction.userId, {
+        include: [{
+          model: Wallet,
+          as: 'wallet',
+          attributes: ['balance']
+        }],
+        transaction: t
+      });
+
+      return updatedUser;
     });
 
     res.json(result);
@@ -294,18 +303,19 @@ const updateTransactionStatus = async (req, res) => {
       await txn.save({ transaction: t });
 
       if (status === 'approve') {
-        if (!txn.user.wallet) {
-            throw new Error('User wallet not found');
+        let userWallet = txn.user.wallet;
+        if (!userWallet) {
+            userWallet = await Wallet.create({ userId: txn.userId, balance: 0 }, { transaction: t });
         }
         if (txn.type === 'deposit') {
-          txn.user.wallet.balance = parseFloat(txn.user.wallet.balance) + parseFloat(txn.amount);
+          userWallet.balance = parseFloat(userWallet.balance) + parseFloat(txn.amount);
         } else if (txn.type === 'withdrawal') {
-          if (parseFloat(txn.user.wallet.balance) < parseFloat(txn.amount)) {
+          if (parseFloat(userWallet.balance) < parseFloat(txn.amount)) {
             throw new Error('Insufficient balance');
           }
-          txn.user.wallet.balance = parseFloat(txn.user.wallet.balance) - parseFloat(txn.amount);
+          userWallet.balance = parseFloat(userWallet.balance) - parseFloat(txn.amount);
         }
-        await txn.user.wallet.save({ transaction: t });
+        await userWallet.save({ transaction: t });
       }
       return txn;
     });
@@ -314,7 +324,7 @@ const updateTransactionStatus = async (req, res) => {
         include: [{
           model: User,
           as: 'user',
-          attributes: ['id', 'username', 'email']
+          attributes: ['id', 'name', 'email']
         }]
       });
 

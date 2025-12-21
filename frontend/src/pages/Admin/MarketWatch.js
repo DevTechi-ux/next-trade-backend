@@ -20,16 +20,17 @@ const MarketWatch = () => {
   const [symbols, setSymbols] = useState([]); // array of trade objects
 
   useEffect(() => {
-    socket.on("connect", () => {
+    const handleConnect = () => {
       console.log("Connected to Socket.IO:", socket.id);
-    });
+      // On initial connection (or reconnection), subscribe to the default tab.
+      socket.emit('changeTab', 'NSEFUT');
+    };
 
-    socket.on("connect_error", (err) => {
+    const handleConnectError = (err) => {
       console.error("Socket.IO connection error:", err.message);
-    });
+    };
 
-    socket.on("marketData", (trade) => {
-      // trade: { symbol, ltp, bid, ask, high, low, ch, chp, time }
+    const handleMarketData = (trade) => {
       setSymbols(prev => {
         const exists = prev.find(s => s.symbol === trade.symbol);
         if (exists) {
@@ -37,17 +38,32 @@ const MarketWatch = () => {
         }
         return [...prev, trade];
       });
-    });
+    };
 
-    socket.on("orderUpdate", (payload) => {
+    const handleOrderUpdate = (payload) => {
       console.log("order update", payload);
-    });
+    };
+
+    socket.on("connect", handleConnect);
+    socket.on("connect_error", handleConnectError);
+    socket.on("marketData", handleMarketData);
+    socket.on("orderUpdate", handleOrderUpdate);
 
     return () => {
-      socket.off("marketData");
-      socket.off("orderUpdate");
+      socket.off("connect", handleConnect);
+      socket.off("connect_error", handleConnectError);
+      socket.off("marketData", handleMarketData);
+      socket.off("orderUpdate", handleOrderUpdate);
     };
-  }, []);
+  }, []); // Empty dependency array ensures this runs only once.
+
+  const handleTabChange = (tab) => {
+    if (tab !== activeTab) {
+      setSymbols([]); // Clear previous data
+      setActiveTab(tab);
+      socket.emit('changeTab', tab); // Directly emit the event on change
+    }
+  };
 
   // local search filter (client side)
   const filtered = symbols.filter(s =>
@@ -63,8 +79,8 @@ const MarketWatch = () => {
         {tabs.map(tab => (
           <button
             key={tab}
-            className={`text-lg font-medium ${activeTab===tab ? "text-blue-400 border-b-2 border-blue-400 pb-2": "text-gray-300"}`}
-            onClick={() => setActiveTab(tab)}
+            className={`text-lg font-medium ${activeTab === tab ? "text-blue-400 border-b-2 border-blue-400 pb-2" : "text-gray-300"}`}
+            onClick={() => handleTabChange(tab)}
           >
             {tab}
           </button>

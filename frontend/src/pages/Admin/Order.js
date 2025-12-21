@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { FaSearch, FaSort, FaSortUp, FaSortDown } from 'react-icons/fa';
 import UserDetails from '../../components/Admin/UserDetails';
+import { useAuth } from '../../contexts/AuthContext';
 
 const Order = () => {
+  const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
   const [currentPage, setCurrentPage] = useState(1);
@@ -76,9 +78,9 @@ const Order = () => {
                 <div className="bg-gray-800 p-6 rounded-xl w-[340px] ">
                   <p className="text-sm opacity-80 mb-1">Username / Userid</p>
                   <h2 className="text-xl font-semibold leading-tight">
-                    Easy Grow  Admin Demo
+                    {user.name} / {user.id}
                   </h2>
-                  <p className="mt-2 text-lg font-bold">Admin</p>
+                  <p className="mt-2 text-lg font-bold">{user.role}</p>
                 </div>
 
                 {/* Buy Trades */}
@@ -220,9 +222,9 @@ const Order = () => {
         </div>
 
         {/* RIGHT SIDEBAR */}
-        <div className="w-full md:w-80 flex-shrink-0">
+        {/* <div className="w-full md:w-80 flex-shrink-0">
           <UserDetails />
-        </div>
+        </div> */}
       </div>
     </div>
   );

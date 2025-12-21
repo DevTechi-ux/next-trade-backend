@@ -54,13 +54,14 @@ function PendingDepositsUI() {
     fetchTransactions();
   }, []);
 
-  const handleApprove = async (transactionId) => {
+  const handleApprove = async (transactionId, userName) => {
     try {
       await api.put("/admin/transactions/approve", { transactionId });
-      alert("Transaction approved successfully!");
+      alert(`Transaction approved successfully for ${userName}!`);
       fetchTransactions();
     } catch (error) {
-      alert(error.response?.data?.message || "Failed to approve transaction.");
+      const errorMessage = error.response?.data?.message || "Failed to approve transaction.";
+      alert(`Error: ${errorMessage}`);
     }
   };
 
@@ -99,13 +100,14 @@ function PendingWithdrawalsUI() {
     fetchTransactions();
   }, []);
 
-  const handleApprove = async (transactionId) => {
+  const handleApprove = async (transactionId, userName) => {
     try {
       await api.put("/admin/transactions/approve", { transactionId });
-      alert("Transaction approved successfully!");
+      alert(`Transaction approved successfully for ${userName}!`);
       fetchTransactions();
     } catch (error) {
-      alert(error.response?.data?.message || "Failed to approve transaction.");
+      const errorMessage = error.response?.data?.message || "Failed to approve transaction.";
+      alert(`Error: ${errorMessage}`);
     }
   };
 
@@ -166,7 +168,7 @@ function AllTransactionsUI() {
 }
 
 function TransactionTable({ transactions, onApprove, onReject, title, showActions }) {
-  const headers = ["User", "Type", "Amount", "Status", "Date"];
+  const headers = ["User", "Type", "Amount", "Status", "Date", "Transaction ID", "Deposit Image", "Remark", "Account Name", "Account Information", "IFSC Code", "UPI ID"];
   if (showActions) {
       headers.push("Actions");
   }
@@ -194,9 +196,22 @@ function TransactionTable({ transactions, onApprove, onReject, title, showAction
                   tx.status === 'rejected' ? 'text-red-400' : 'text-yellow-400'
               }`}>{tx.status}</td>
               <td className="py-3 px-3">{new Date(tx.createdAt).toLocaleString()}</td>
+              <td className="py-3 px-3">{tx.transactionId}</td>
+              <td className="py-3 px-3">
+                {tx.depositImage && (
+                  <a href={`http://localhost:5000/${tx.depositImage}`} target="_blank" rel="noopener noreferrer">
+                    <img src={`http://localhost:5000/${tx.depositImage}`} alt="deposit" className="w-16 h-16 object-cover" />
+                  </a>
+                )}
+              </td>
+              <td className="py-3 px-3">{tx.remark}</td>
+              <td className="py-3 px-3">{tx.accountName}</td>
+              <td className="py-3 px-3">{tx.accountInformation}</td>
+              <td className="py-3 px-3">{tx.ifscCode}</td>
+              <td className="py-3 px-3">{tx.upiId}</td>
               {showActions && (
                 <td className="py-3 px-3">
-                  <button onClick={() => onApprove(tx.id)} className="bg-green-600 hover:bg-green-700 text-white font-bold py-1 px-3 rounded mr-2 text-sm">Approve</button>
+                  <button onClick={() => onApprove(tx.id, tx.user?.name)} className="bg-green-600 hover:bg-green-700 text-white font-bold py-1 px-3 rounded mr-2 text-sm">Approve</button>
                   <button onClick={() => onReject(tx.id)} className="bg-red-600 hover:bg-red-700 text-white font-bold py-1 px-3 rounded text-sm">Reject</button>
                 </td>
               )}
@@ -235,4 +250,5 @@ function Pagination({ currentPage, totalPages, onPageChange }) {
       </div>
     );
   }
+  
 

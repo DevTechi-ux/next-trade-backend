@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Line } from "react-chartjs-2";
 import {
   Chart as ChartJS,
@@ -8,6 +8,7 @@ import {
   LineElement,
   Tooltip,
 } from "chart.js";
+import api from "../../lib/api";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip);
 
@@ -15,6 +16,23 @@ export default function Binary() {
   const [amount, setAmount] = useState(830);
   const [duration, setDuration] = useState("15 sec");
   const [enableOrders, setEnableOrders] = useState(false);
+  const [walletBalance, setWalletBalance] = useState(null);
+
+  useEffect(() => {
+    const fetchWalletBalance = async () => {
+      try {
+        const { data } = await api.get('/users/profile');
+        if (data && data.wallet) {
+          setWalletBalance(data.wallet.balance);
+        }
+      } catch (error) {
+        console.error("Failed to fetch wallet balance:", error);
+        setWalletBalance(0); // Fallback to 0 on error
+      }
+    };
+
+    fetchWalletBalance();
+  }, []);
 
   const symbols = [
     { value: "RELIANCE", name: "Reliance Industries", price: 2057.36 },
@@ -168,8 +186,10 @@ export default function Binary() {
       <aside style={sidebarStyle}>
         {/* balance card */}
         <div style={{ background: "#2a2936", padding: 12, borderRadius: 10 }}>
-          <div style={{ fontSize: 20, fontWeight: 800 }}>₹8,30,000</div>
-          <div style={{ color: "#9aa0a6", marginTop: 4, fontSize: 13 }}>Virtual Balance</div>
+          <div style={{ fontSize: 20, fontWeight: 800 }}>
+            {walletBalance !== null ? `₹${Number(walletBalance).toLocaleString('en-IN')}` : 'Loading...'}
+          </div>
+          <div style={{ color: "#9aa0a6", marginTop: 4, fontSize: 13 }}>Balance</div>
         </div>
 
         {/* Amount */}
@@ -242,8 +262,8 @@ export default function Binary() {
 
         {/* profit / payout box */}
         <div style={{ marginTop: "auto", textAlign: "center", color: "#bfc6cc", padding: 12 }}>
-          <div style={{ fontSize: 14 }}>Potential Profit: $8.50</div>
-          <div style={{ marginTop: 6, color: "#8894a1" }}>Payout: 85%</div>
+          <div style={{ fontSize: 14 }}>Potential Profit</div>
+          <div style={{ marginTop: 6, color: "#8894a1" }}>Payout</div>
         </div>
       </aside>
     </div>

@@ -9,7 +9,6 @@ const adminRoutes = require('./routes/adminRoutes');
 
 // Accelpix
 const apidata = require('pix-apidata'); // npm package used by Accelpix
-// NOTE: If package name is different in their docs, use that name and install accordingly.
 
 const app = express();
 const server = http.createServer(app);
@@ -22,6 +21,7 @@ const io = new Server(server, {
 
 app.use(cors());
 app.use(express.json());
+app.use('/uploads', express.static('uploads')); 
 
 // Basic route
 app.get('/', (req, res) => res.send('NextTrade Backend Server is running...'));
@@ -33,17 +33,67 @@ app.use('/api/admin', adminRoutes);
 /* --------------------------
    Socket.IO: broadcast market data
    -------------------------- */
+
+const tabToSymbols = {
+  "NSEFUT": ['NIFTY-1', 'BANKNIFTY-1'],
+  "NSEOPT": [],
+  "MCXFUT": ['CRUDEOIL-1', 'NATURALGAS-1'],
+  "MCXOPT": [],
+  "NSE-EQ": ['RELIANCE-EQ', 'TCS-EQ'],
+  "BSE-FUT": [],
+  "BSE-OPT": [],
+  "CRYPTO": ['BTCUSDT', 'ETHUSDT'],
+  "FOREX": ['EURUSD', 'USDJPY'],
+  "COMEX": ['GC-1', 'SI-1'],
+  "GLOBALINDEX": ['SPX', 'NDX']
+};
+
+const socketTabs = new Map(); // Tracks active tab for each socket ID
+let currentSubscribedSymbols = new Set();
+
+// Function to update the global subscription based on all connected clients' needs
+async function updateGlobalSubscription() {
+  const requiredSymbols = new Set();
+  for (const tab of socketTabs.values()) {
+    const symbols = tabToSymbols[tab] || [];
+    symbols.forEach(symbol => requiredSymbols.add(symbol));
+  }
+
+  const symbolsToUnsubscribe = [...currentSubscribedSymbols].filter(s => !requiredSymbols.has(s));
+  const symbolsToSubscribe = [...requiredSymbols].filter(s => !currentSubscribedSymbols.has(s));
+
+  if (symbolsToUnsubscribe.length > 0) {
+    await apidata.stream.unsubscribeAll(symbolsToUnsubscribe);
+    console.log('Unsubscribed from:', symbolsToUnsubscribe);
+  }
+
+  if (symbolsToSubscribe.length > 0) {
+    await apidata.stream.subscribeAll(symbolsToSubscribe);
+    console.log('Subscribed to:', symbolsToSubscribe);
+  }
+
+  currentSubscribedSymbols = requiredSymbols;
+  console.log('Current subscriptions:', [...currentSubscribedSymbols]);
+}
+
+
 io.on('connection', (socket) => {
   console.log('A user connected:', socket.id);
 
-  // client may request subscribe/unsubscribe to specific symbols (optional)
-  socket.on('subscribe', (symbols = []) => {
-    console.log(`Socket ${socket.id} subscribe to:`, symbols);
-    // you can keep track per-socket subscriptions if needed
+  socket.on('changeTab', (newTab) => {
+    console.log(`Socket ${socket.id} changed tab to: ${newTab}`);
+    if (tabToSymbols.hasOwnProperty(newTab)) {
+      socketTabs.set(socket.id, newTab);
+      updateGlobalSubscription();
+    } else {
+      console.log(`Socket ${socket.id} requested invalid tab: ${newTab}`);
+    }
   });
 
   socket.on('disconnect', () => {
     console.log('User disconnected:', socket.id);
+    socketTabs.delete(socket.id);
+    updateGlobalSubscription();
   });
 });
 
@@ -51,7 +101,7 @@ io.on('connection', (socket) => {
    Accelpix streaming setup
    -------------------------- */
 const ACCELPIX_API_KEY = process.env.ACCELPIX_API_KEY;
-const ACCELPIX_SERVER = 'apidata.accelpix.in'; // per docs
+const ACCELPIX_SERVER = 'apidata.accelpix.in'; 
 
 let accelpixInitialized = false;
 let accelpixInitAttempts = 0;
@@ -69,13 +119,9 @@ async function startAccelpix() {
     accelpixInitialized = true;
     console.log('Accelpix initialized successfully');
 
-    // Example: subscribe to popular instruments - change as required
-    // Use correct instrument codes as per Accelpix docs
-    await apidata.stream.subscribeAll(['NIFTY-1', 'BANKNIFTY-1']);
-    console.log('Subscribed to initial symbols');
-
     // Register callbacks - adapt according to the exact apidata API
     apidata.callbacks.onTrade((trade) => {
+      console.log('Received trade from Accelpix:', trade);
       // trade is an object: { symbol, ltp, bid, ask, high, low, ch, chp, time... }
       // Broadcast to all connected Socket.IO clients
       io.emit('marketData', trade);
@@ -111,7 +157,7 @@ async function startAccelpix() {
    Example Trading + Wallet routes
    (Very basic; extend & secure for production)
    -------------------------- */
-const { Wallet, Order, User } = db; // ensure these models exist, or create them (example below)
+const { Wallet, Order, User } = db; 
 
 // Place order endpoint (simple flow):
 // 1) Deduct estimated cost from wallet if buy
@@ -146,11 +192,8 @@ app.post('/api/trade/place-order', async (req, res) => {
       price,
       status: 'PENDING'
     });
-
-    // TODO: place actual trade with your broker/trading API here
-    // Example: call an async function placeBrokerOrder(...) and then update order.status
-
-    // Simulate immediate fill for demo (remove in production)
+    
+    // Simulate order execution after delay
     
     setTimeout(async () => {
       order.status = 'FILLED';

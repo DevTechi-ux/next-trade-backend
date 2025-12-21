@@ -1,4 +1,4 @@
-const { User, Transaction, Order, Position, Instrument, Wallet } = require('../models');
+const { User, Transaction, Order, Position, Instrument, Wallet, sequelize } = require('../models');
 const generateToken = require('../utils/generateToken.js');
 
 // @desc    Register a new user
@@ -7,10 +7,13 @@ const generateToken = require('../utils/generateToken.js');
 const registerUser = async (req, res) => {
   const { name, email, password } = req.body;
 
+  const t = await sequelize.transaction();
+
   try {
     const userExists = await User.findOne({ where: { email } });
 
     if (userExists) {
+      await t.rollback();
       return res.status(400).json({ message: 'User already exists' });
     }
 
@@ -18,7 +21,14 @@ const registerUser = async (req, res) => {
       name,
       email,
       password,
-    });
+    }, { transaction: t });
+
+    await Wallet.create({
+        userId: user.id,
+        balance: 0
+    }, { transaction: t });
+
+    await t.commit();
 
     if (user) {
       res.status(201).json({
@@ -32,6 +42,7 @@ const registerUser = async (req, res) => {
       res.status(400).json({ message: 'Invalid user data' });
     }
   } catch (error) {
+    await t.rollback();
     console.error(error);
     res.status(500).json({ message: 'Server error' });
   }
@@ -108,9 +119,12 @@ const getUserProfile = async (req, res) => {
 // @route   POST /api/users/wallet/deposit
 // @access  Private
 const requestDeposit = async (req, res) => {
-  const { amount } = req.body;
+  const { amount, transactionId, remark, accountName, accountInformation, ifscCode, upiId } = req.body;
+  const depositImage = req.file ? req.file.path : null; // Get file path from req.file
 
-  if (!amount || amount <= 0) {
+  const parsedAmount = parseFloat(amount);
+
+  if (!parsedAmount || parsedAmount <= 0) {
     return res.status(400).json({ message: 'Invalid amount' });
   }
 
@@ -118,8 +132,15 @@ const requestDeposit = async (req, res) => {
     await Transaction.create({
       userId: req.user.id,
       type: 'deposit',
-      amount: parseFloat(amount),
+      amount: parsedAmount,
       status: 'pending',
+      transactionId,
+      depositImage, // Use the path to the uploaded image
+      remark,
+      accountName,
+      accountInformation,
+      ifscCode,
+      upiId,
     });
     res.status(201).json({ message: 'Deposit request submitted successfully' });
   } catch (error) {
@@ -132,7 +153,7 @@ const requestDeposit = async (req, res) => {
 // @route   POST /api/users/wallet/withdraw
 // @access  Private
 const requestWithdrawal = async (req, res) => {
-  const { amount } = req.body;
+  const { amount, transactionId, remark, accountName, accountInformation, ifscCode, upiId } = req.body;
   const parsedAmount = parseFloat(amount);
 
   if (!parsedAmount || parsedAmount <= 0) {
@@ -151,6 +172,12 @@ const requestWithdrawal = async (req, res) => {
       type: 'withdrawal',
       amount: parsedAmount,
       status: 'pending',
+      transactionId,
+      remark,
+      accountName,
+      accountInformation,
+      ifscCode,
+      upiId,
     });
 
     res.status(201).json({ message: 'Withdrawal request submitted successfully' });
