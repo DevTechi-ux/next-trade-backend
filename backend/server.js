@@ -9,6 +9,7 @@ const db = require("./models");
 const userRoutes = require("./routes/userRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const instrumentRoutes = require("./routes/instrumentRoutes");
+const orderRoutes = require("./routes/orderRoutes");
 
 // Zerodha
 const KiteConnect = require("kiteconnect").KiteConnect;
@@ -43,6 +44,7 @@ app.get("/", (req, res) => {
 app.use("/api/users", userRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/instruments", instrumentRoutes);
+app.use("/api/orders", orderRoutes);
 
 /* --------------------
    Zerodha Setup
@@ -52,7 +54,6 @@ const kite = new KiteConnect({
 });
 
 let accessToken = null;
-let tickerStarted = false;
 
 /* --------------------
    Zerodha Auth Routes
@@ -86,58 +87,84 @@ app.get("/auth/zerodha/callback", async (req, res) => {
 });
 
 /* --------------------
-   Zerodha WebSocket
--------------------- */
-function startZerodhaTicker() {
-  if (!accessToken || tickerStarted) return;
-
-  tickerStarted = true;
-
-  const ticker = new KiteTicker({
-    api_key: process.env.KITE_API_KEY,
-    access_token: accessToken,
-  });
-
-  ticker.on("connect", () => {
-    console.log("Zerodha WebSocket connected");
-
-    // Example instrument tokens
-    const tokens = [
-      256265, // NIFTY 50
-      260105, // BANKNIFTY
-      738561, // RELIANCE
-    ];
-
-    ticker.subscribe(tokens);
-    ticker.setMode(ticker.modeFull, tokens);
-  });
-
-  ticker.on("ticks", (ticks) => {
-    // Broadcast to frontend
-    io.emit("marketData", ticks);
-  });
-
-  ticker.on("disconnect", () => {
-    console.log("Zerodha WebSocket disconnected");
-    tickerStarted = false;
-  });
-
-  ticker.on("error", (err) => {
-    console.error("Zerodha WebSocket error:", err);
-    tickerStarted = false;
-  });
-
-  ticker.connect();
-}
-
-/* --------------------
    Socket.IO
 -------------------- */
 io.on("connection", (socket) => {
   console.log("Client connected:", socket.id);
 
+  let ticker = null;
+  let subscribedTokens = [];
+
+  const createTicker = () => {
+    if (!accessToken) {
+      socket.emit("error", "Zerodha access token not available.");
+      return;
+    }
+
+    ticker = new KiteTicker({
+      api_key: process.env.KITE_API_KEY,
+      access_token: accessToken,
+    });
+
+    ticker.on("ticks", (ticks) => {
+      // Emit ticks only to this specific client
+      socket.emit("marketData", ticks);
+    });
+
+    ticker.on("connect", () => {
+      console.log(`[${socket.id}] Zerodha WebSocket connected.`);
+      if (subscribedTokens.length > 0) {
+        ticker.subscribe(subscribedTokens);
+        ticker.setMode(ticker.modeFull, subscribedTokens);
+      }
+    });
+
+    ticker.on("disconnect", () => {
+      console.log(`[${socket.id}] Zerodha WebSocket disconnected.`);
+      ticker = null;
+    });
+
+    ticker.on("error", (err) => {
+      console.error(`[${socket.id}] Zerodha WebSocket error:`, err);
+    });
+
+    ticker.connect();
+  };
+
+  socket.on("subscribe", (tokens) => {
+    if (!Array.isArray(tokens)) {
+      tokens = [tokens];
+    }
+    
+    console.log(`[${socket.id}] Subscribing to tokens:`, tokens);
+    subscribedTokens = [...new Set([...subscribedTokens, ...tokens])];
+
+    if (!ticker) {
+      createTicker();
+    } else if (ticker.connected) {
+      ticker.subscribe(tokens);
+      ticker.setMode(ticker.modeFull, tokens);
+    }
+  });
+
+  socket.on("unsubscribe", (tokens) => {
+    if (!Array.isArray(tokens)) {
+      tokens = [tokens];
+    }
+    console.log(`[${socket.id}] Unsubscribing from tokens:`, tokens);
+    subscribedTokens = subscribedTokens.filter(t => !tokens.includes(t));
+
+    if (ticker && ticker.connected) {
+      ticker.unsubscribe(tokens);
+    }
+  });
+
   socket.on("disconnect", () => {
     console.log("Client disconnected:", socket.id);
+    if (ticker) {
+      ticker.disconnect();
+      ticker = null;
+    }
   });
 });
 
@@ -154,13 +181,6 @@ const startServer = async () => {
     await db.sequelize.sync({ alter: true });
     console.log("Models synced");
 
-    // Check every 5s if Zerodha login is done
-    setInterval(() => {
-      if (accessToken && !tickerStarted) {
-        startZerodhaTicker();
-      }
-    }, 5000);
-
     server.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
       console.log(
@@ -174,3 +194,4 @@ const startServer = async () => {
 };
 
 startServer();
+7
