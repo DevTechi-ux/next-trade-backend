@@ -54,11 +54,14 @@ export default function Users() {
     <div className="p-6 bg-gray-900 min-h-screen text-white">
 
       <div className="flex justify-between items-center mb-6">
+        <div>
         <h1 className="text-2xl font-bold">User Management</h1>
+        <p>View and manage all user accounts and their details</p>
+        </div>
+        
         <button 
           onClick={handleCreateUser}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
-        >
+          className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
           Create New User
         </button>
       </div>

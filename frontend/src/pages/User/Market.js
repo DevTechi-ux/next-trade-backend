@@ -1,7 +1,8 @@
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Search, Trash2, Plus } from "lucide-react";
 import OrderPlacementModal from "../../components/User/Modals/OrderPlacementModal";
+import api from "../../lib/api";
 
 const tabs = [
   "WATCHLIST",
@@ -305,9 +306,51 @@ const TableRow = ({ item, columns, onRowClick }) => {
 
 export default function MarketWatch() {
   const [activeTab, setActiveTab] = useState("WATCHLIST");
+  const [visibleTabs, setVisibleTabs] = useState(tabs);
   const [search, setSearch] = useState("");
   const [sortConfig, setSortConfig] = useState({ key: 'symbol', direction: 'asc' });
   const [selectedInstrument, setSelectedInstrument] = useState(null);
+  const [marketData, setMarketData] = useState(sampleData);
+
+  useEffect(() => {
+    const fetchPreferences = async () => {
+      try {
+        const { data: preference } = await api.get('/users/script-preference');
+        if (preference && preference.exchange && preference.symbols) {
+          // Filter tabs
+          const newVisibleTabs = tabs.filter(tab => tab === 'WATCHLIST' || tab.startsWith(preference.exchange));
+          setVisibleTabs(newVisibleTabs);
+          if (newVisibleTabs.length > 0 && !newVisibleTabs.includes(activeTab)) {
+            setActiveTab(newVisibleTabs[0]);
+          }
+
+          // Filter data
+          const filteredData = {};
+          for (const tab of newVisibleTabs) {
+            if (sampleData[tab]) {
+              if (tab === 'WATCHLIST') {
+                filteredData[tab] = sampleData[tab].filter(item => preference.symbols.includes(item.symbol));
+              } else if (tab.startsWith(preference.exchange)) {
+                filteredData[tab] = sampleData[tab].filter(item => preference.symbols.includes(item.symbol));
+              } else {
+                 filteredData[tab] = [];
+              }
+            }
+          }
+          setMarketData(filteredData);
+        }
+      } catch (error) {
+        if (error.response && error.response.status !== 404) {
+          console.error("Failed to fetch script preferences:", error);
+        }
+        // If no preference is found (404), we just use the full sampleData and default tabs
+        setVisibleTabs(tabs);
+        setMarketData(sampleData);
+      }
+    };
+
+    fetchPreferences();
+  }, []);
 
   const columns = [
     {
@@ -369,7 +412,8 @@ export default function MarketWatch() {
   };
 
   const filteredAndSortedData = useMemo(() => {
-    const filtered = sampleData[activeTab].filter(item =>
+    const dataForTab = marketData[activeTab] || [];
+    const filtered = dataForTab.filter(item =>
       item.symbol.toLowerCase().includes(search.toLowerCase()) ||
       item.expiry.toLowerCase().includes(search.toLowerCase())
     );
@@ -383,7 +427,7 @@ export default function MarketWatch() {
       }
       return 0;
     });
-  }, [activeTab, search, sortConfig]);
+  }, [activeTab, search, sortConfig, marketData]);
 
   return (
     <div className="w-full min-h-screen bg-gray-800 text-white p-4 md:p-6">
@@ -392,7 +436,7 @@ export default function MarketWatch() {
       {/* Tabs */}
       <div className="overflow-x-auto mb-4">
         <div className="flex space-x-1 md:space-x-2 pb-2 min-w-max">
-          {tabs.map((item) => (
+          {visibleTabs.map((item) => (
             <button
               key={item}
               onClick={() => setActiveTab(item)}

@@ -3,16 +3,16 @@ import { FaChartLine, FaTachometerAlt, FaClipboardList, FaExchangeAlt, FaSync, F
 
 const Sidebar = ({ isCollapsed, toggleSidebar }) => {
   const menuItems = [
-    { name: 'DASHBOARD', path: '/admin/dashboard', icon: <FaTachometerAlt size={20} /> },
-    { name: 'MARKETWATCH', path: '/admin/marketwatch', icon: <FaChartLine size={20} /> },
-    { name: 'ORDERS', path: '/admin/orders', icon: <FaClipboardList size={20} /> },
-    { name: 'POSITION', path: '/admin/position', icon: <FaExchangeAlt size={20} /> },
-    { name: 'UPDATE', path: '/admin/update', icon: <FaSync size={20} /> },
-    { name: 'COINS', path: '/admin/coins', icon: <FaCoins size={20} /> },
-    { name: 'USERS', path: '/admin/users', icon: <FaUsers size={20} /> },
-    { name: 'ACT LEDGER', path: '/admin/ledger', icon: <FaBook size={20} /> },
-    { name: 'ACCOUNTS', path: '/admin/accounts', icon: <FaUserTie size={20} /> },
-    { name: 'PAYIN-OUT', path: '/admin/transactions', icon: <FaMoneyBillWave size={20} /> }
+    { name: 'DASHBOARD', path: '/admin/dashboard', icon: <FaTachometerAlt size={18} /> },
+    { name: 'MARKETWATCH', path: '/admin/marketwatch', icon: <FaChartLine size={18} /> },
+    { name: 'ORDERS', path: '/admin/orders', icon: <FaClipboardList size={18} /> },
+    { name: 'POSITION', path: '/admin/position', icon: <FaExchangeAlt size={18} /> },
+    { name: 'UPDATE', path: '/admin/update', icon: <FaSync size={18} /> },
+    // { name: 'COINS', path: '/admin/coins', icon: <FaCoins size={18} /> },
+    { name: 'USERS', path: '/admin/users', icon: <FaUsers size={18} /> },
+    { name: 'ACT LEDGER', path: '/admin/ledger', icon: <FaBook size={18} /> },
+    { name: 'ACCOUNTS', path: '/admin/accounts', icon: <FaUserTie size={18} /> },
+    { name: 'PAYIN-OUT', path: '/admin/transactions', icon: <FaMoneyBillWave size={18} /> }
   ];
 
   return (
@@ -27,8 +27,8 @@ const Sidebar = ({ isCollapsed, toggleSidebar }) => {
         ) : (
           <span className="text-2xl font-extrabold text-white">EASY GROW</span>
         )}
-        <button onClick={toggleSidebar} className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 bg-gray-700 hover:bg-gray-600 text-white rounded-full p-1">
-        </button>
+        {/* <button onClick={toggleSidebar} className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 bg-gray-700 hover:bg-gray-600 text-white rounded-full p-1">
+        </button> */}
       </div>
       <nav className="flex-1 px-4 py-6 overflow-y-auto">
         <ul className="space-y-3">

@@ -56,6 +56,7 @@ User.associate = function(models) {
   User.hasMany(models.Order, { foreignKey: 'userId', as: 'orders' });
   User.hasMany(models.Position, { foreignKey: 'userId', as: 'positions' });
   User.hasMany(models.Transaction, { foreignKey: 'userId', as: 'transactions' });
+  User.hasOne(models.UserScriptPreference, { foreignKey: 'userId', as: 'scriptPreference' });
 };
 
 

@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { FaChevronDown } from "react-icons/fa";
 import UserDetails from "../../components/Admin/UserDetails";
+import api from "../../lib/api";
 
 const SIDEBAR_ITEMS = [
   "User Details",
@@ -14,6 +15,11 @@ const SIDEBAR_ITEMS = [
 
 export default function Updates() {
   const [active, setActive] = useState("User Details");
+  const [selectedUser, setSelectedUser] = useState(null);
+
+  const handleUserSelect = (user) => {
+    setSelectedUser(user);
+  };
 
   return (
     <div className="min-h-screen bg-gray-900
@@ -53,18 +59,18 @@ export default function Updates() {
                   </h1>
 
                   <div className="space-y-6">
-                    {active === "User Details" && <UserSettingsForm />}
-                    {active === "Script Settings" && <QtySettingsForm />}
-                    {active === "Ledger Update" && <LedgerUpdateForm />}
-                    {active === "Copy Settings" && <CopySettingsForm />}
-                    {active === "Multiple Settings" && <MultipleSettingsForm />}
-                    {active === "Notifications" && <NotificationsForm />}
-                    {active === "Delete User" && <DeleteUserForm />}
+                    {active === "User Details" && <UserSettingsForm selectedUser={selectedUser} />}
+                    {active === "Script Settings" && <QtySettingsForm selectedUser={selectedUser} />}
+                    {active === "Ledger Update" && <LedgerUpdateForm selectedUser={selectedUser} />}
+                    {active === "Copy Settings" && <CopySettingsForm selectedUser={selectedUser} />}
+                    {active === "Multiple Settings" && <MultipleSettingsForm selectedUser={selectedUser} />}
+                    {active === "Notifications" && <NotificationsForm selectedUser={selectedUser} />}
+                    {active === "Delete User" && <DeleteUserForm selectedUser={selectedUser} />}
                   </div>
                 </div>
               </div>
               <div className="w-full md:w-80 flex-shrink-0">
-                <UserDetails />
+                <UserDetails onUserSelect={handleUserSelect} selectedUser={selectedUser} />
               </div>
             </div>
 
@@ -92,11 +98,12 @@ function renderTitle(active) {
     default: return active;
   }
 }
-function Toggle() {
-  const [on, setOn] = useState(false);
+function Toggle({ on, onClick, disabled }) {
   return (
     <button
-      onClick={() => setOn(!on)}
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
       className={`w-[52px] h-8 rounded-full p-1 flex items-center transition-colors ${on ? "bg-[#6b7cff]" : "bg-[#13181b]"
         }`}
     >
@@ -123,79 +130,291 @@ function Select({ placeholder }) {
 
 /* ------------------ Forms -------------------- */
 
-function UserSettingsForm() {
+function UserSettingsForm({ selectedUser }) {
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState("user");
+  const [isActive, setIsActive] = useState(true);
+
+  useEffect(() => {
+    if (selectedUser) {
+      setName(selectedUser.name);
+      setRole(selectedUser.role);
+      setIsActive(selectedUser.isActive);
+    }
+  }, [selectedUser]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedUser) {
+      alert("Please select a user first.");
+      return;
+    }
+    try {
+      const { data } = await api.put(`/admin/users/${selectedUser.id}`, {
+        name,
+        password,
+        role,
+        isActive,
+      });
+      alert("User updated successfully!");
+    } catch (error) {
+      console.error("Failed to update user", error);
+      alert("Failed to update user.");
+    }
+  };
+
   return (
-    <div className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <label className="text-sm">Username</label>
-      <input className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none" placeholder="Username" />
+      <input
+        className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none"
+        placeholder="Username"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        disabled={!selectedUser}
+      />
 
       <label className="text-sm">Password</label>
-      <input className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none" placeholder="Password" />
+      <input
+        className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none"
+        placeholder="Password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        disabled={!selectedUser}
+      />
 
       <label className="text-sm">Role</label>
-      <select className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none">
-        <option>User</option>
-        <option>Admin</option>
+      <select
+        className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none"
+        value={role}
+        onChange={(e) => setRole(e.target.value)}
+        disabled={!selectedUser}
+      >
+        <option value="user">User</option>
+        <option value="admin">Admin</option>
       </select>
+
+      <div className="flex items-center justify-between m-6">
+        <div className=" text-gray-">Activation</div>
+        <Toggle on={isActive} onClick={() => setIsActive(!isActive)} disabled={!selectedUser} />
+      </div>
 
       <div className="flex gap-3 mt-4">
-        <button className="px-6 py-3 bg-[#1e6cf3] rounded-lg font-semibold">Submit</button>
-        <button className="px-6 py-3 bg-[#22333a] rounded-lg">Cancel</button>
+        <button
+          type="submit"
+          className="px-6 py-3 bg-[#1e6cf3] rounded-lg font-semibold"
+          disabled={!selectedUser}
+        >
+          Submit
+        </button>
+        <button type="button" className="px-6 py-3 bg-[#22333a] rounded-lg">
+          Cancel
+        </button>
       </div>
-      <div className="flex items-center justify-between m-6">
-                    <div className=" text-gray-">Activation</div>
-                    <Toggle />
-       </div>
-    </div>
+    </form>
   );
 }
 
-function QtySettingsForm() {
+function QtySettingsForm({ selectedUser }) {
+  const [exchange, setExchange] = useState('');
+  const [symbols, setSymbols] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedSymbols, setSelectedSymbols] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (exchange) {
+      setLoading(true);
+      api.get(`/instruments/${exchange}`)
+        .then(response => {
+          setSymbols(response.data.map(instrument => instrument.tradingsymbol));
+          setLoading(false);
+        })
+        .catch(error => {
+          console.error('Failed to fetch instruments:', error);
+          setSymbols([]);
+          setLoading(false);
+        });
+    } else {
+      setSymbols([]);
+    }
+    setSelectedSymbols([]);
+    setSearchTerm('');
+  }, [exchange]);
+
+  const handleSelectAll = (e) => {
+    if (e.target.checked) {
+      setSelectedSymbols(filteredSymbols);
+    } else {
+      setSelectedSymbols([]);
+    }
+  };
+
+  const handleSymbolChange = (symbol) => {
+    setSelectedSymbols((prev) =>
+      prev.includes(symbol)
+        ? prev.filter((s) => s !== symbol)
+        : [...prev, symbol]
+    );
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedUser) {
+      alert("Please select a user first.");
+      return;
+    }
+
+    try {
+      await api.put(`/admin/users/${selectedUser.id}/script-preference`, {
+        exchange,
+        symbols: selectedSymbols,
+      });
+      alert('Settings updated successfully!');
+    } catch (error) {
+      console.error('Failed to update settings:', error);
+      alert('Failed to update settings.');
+    }
+  };
+
+  const filteredSymbols = symbols.filter(s => s.toLowerCase().includes(searchTerm.toLowerCase()));
+
   return (
-    <div className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <label className="text-sm">Username</label>
-      <input className="w-full rounded-lg px-4 py-3 bg-gray-900" placeholder="Username" />
+      <input
+        className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none"
+        placeholder="Username"
+        value={selectedUser ? selectedUser.name : 'No user selected'}
+        disabled
+      />
 
-      <label className="text-sm">Type Select</label>
-      <select className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none">
-        <option>Select an option</option>
+      <label className="text-sm">Exchange Type Select</label>
+      <select
+        className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none"
+        value={exchange}
+        onChange={(e) => setExchange(e.target.value)}
+        disabled={!selectedUser}
+      >
+        <option value="">Select an Exchange</option>
+        <option value="NSE">NSE</option>
+        <option value="BSE">BSE</option>
+        <option value="MCX">MCX</option>
+        <option value="Forex">Forex</option>
+        <option value="Crypto">Crypto</option>
       </select>
 
-      <label className="text-sm">Symbol</label>
-      <div className="relative">
-        <input
-          className="w-full rounded-lg px-4 py-3 bg-gray-900 pr-10 outline-none"
-          placeholder="Select Symbol"
-        />
-        <FaChevronDown className="absolute right-4 top-4 text-gray-400" />
-      </div>
+      {exchange && (
+        <>
+          <label className="text-sm">Symbol</label>
+          <input
+            className="w-full rounded-lg px-4 py-3 bg-gray-900 pr-10 outline-none"
+            placeholder="Search Symbol"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
 
-      <label className="text-sm">Type Select</label>
-      <select className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none">
-        <option>Select an option</option>
-      </select>
+          <div className="bg-gray-900 p-4 rounded-lg max-h-60 overflow-y-auto">
+            {loading ? (
+              <p>Loading symbols...</p>
+            ) : (
+              <>
+                <div className="flex items-center mb-2">
+                  <input
+                    type="checkbox"
+                    onChange={handleSelectAll}
+                    checked={selectedSymbols.length === filteredSymbols.length && filteredSymbols.length > 0}
+                    className="mr-2"
+                  />
+                  <label>Select All</label>
+                </div>
+                {filteredSymbols.map((symbol) => (
+                  <div key={symbol} className="flex items-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedSymbols.includes(symbol)}
+                      onChange={() => handleSymbolChange(symbol)}
+                      className="mr-2"
+                    />
+                    <label>{symbol}</label>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        </>
+      )}
 
-      <button className="px-6 py-3 bg-[#1e6cf3] rounded-lg font-semibold mt-4">Submit</button>
-    </div>
+      <button
+        type="submit"
+        className="px-6 py-3 bg-[#1e6cf3] rounded-lg font-semibold mt-4"
+        disabled={!selectedUser || !exchange}
+      >
+        Update
+      </button>
+    </form>
   );
 }
 
-function LedgerUpdateForm() {
-  return (
-    <div className="space-y-4">
-      {[
-        "Username", "CRDR", "Deposit Balance: ( zero )", "Margin Available: ( zero )",
-        "Ledger Balance: ( zero )", "Pnl (-) Settlement : ( zero )",
-        "Margin Used : ( zero )", "Remarks",
-      ].map((label, i) => (
-        <React.Fragment key={i}>
-          <label className="text-sm">{label}</label>
-          <input className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none" placeholder="0" />
-        </React.Fragment>
-      ))}
+function LedgerUpdateForm({ selectedUser }) {
+  const [amount, setAmount] = useState(0);
+  const [remarks, setRemarks] = useState("");
 
-      <button className="px-6 py-3 bg-[#1e6cf3] rounded-lg font-semibold mt-4">Submit</button>
-    </div>
+  useEffect(() => {
+    setAmount(0);
+    setRemarks("");
+  }, [selectedUser]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedUser) {
+      alert("Please select a user first.");
+      return;
+    }
+    try {
+      const { data } = await api.post(`/admin/users/${selectedUser.id}/ledger`, {
+        amount,
+        remarks,
+      });
+      alert("Ledger updated successfully!");
+    } catch (error) {
+      console.error("Failed to update ledger", error);
+      alert("Failed to update ledger.");
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <label className="text-sm">Username: {selectedUser?.name || 'N/A'}</label>
+      
+      <label className="text-sm">Amount</label>
+      <input
+        className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none"
+        placeholder="Amount"
+        type="number"
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+        disabled={!selectedUser}
+      />
+
+      <label className="text-sm">Remarks</label>
+      <input
+        className="w-full rounded-lg px-4 py-3 bg-gray-900 outline-none"
+        placeholder="Remarks"
+        value={remarks}
+        onChange={(e) => setRemarks(e.target.value)}
+        disabled={!selectedUser}
+      />
+
+      <button
+        type="submit"
+        className="px-6 py-3 bg-[#1e6cf3] rounded-lg font-semibold mt-4"
+        disabled={!selectedUser}
+      >
+        Submit
+      </button>
+    </form>
   );
 }
 
@@ -559,20 +778,55 @@ function NotificationsForm() {
 }
 
 
-function DeleteUserForm() {
+function DeleteUserForm({ selectedUser }) {
+  const [usernameConfirmation, setUsernameConfirmation] = useState("");
+
+  const handleDelete = async () => {
+    if (!selectedUser) {
+      alert("Please select a user first.");
+      return;
+    }
+    if (usernameConfirmation !== selectedUser.name) {
+      alert("Please type the username correctly to confirm.");
+      return;
+    }
+    if (window.confirm(`Are you sure you want to delete user ${selectedUser.name}? This action cannot be undone.`)) {
+      try {
+        await api.delete(`/admin/users/${selectedUser.id}`);
+        alert("User deleted successfully!");
+        setUsernameConfirmation("");
+      } catch (error) {
+        console.error("Failed to delete user", error);
+        alert("Failed to delete user.");
+      }
+    }
+  };
+
   return (
     <div className="space-y-4">
 
       <div className="text-gray-300 text-sm">
-        Deleting a user is permanent. This action cannot be undone.
+        Deleting a user is permanent. This action cannot be undone. To confirm, please type the username of the selected user.
       </div>
 
-      <label className="text-sm">Enter Username</label>
-      <input className="w-full rounded-lg px-4 py-3 bg-[#062022]" placeholder="Type username" />
+      <label className="text-sm">Username: {selectedUser?.name || 'N/A'}</label>
+      <input
+        className="w-full rounded-lg px-4 py-3 bg-[#062022]"
+        placeholder="Type username to confirm"
+        value={usernameConfirmation}
+        onChange={(e) => setUsernameConfirmation(e.target.value)}
+        disabled={!selectedUser}
+      />
 
       <div className="flex gap-3">
-        <button className="px-6 py-3 bg-red-600 rounded-lg font-semibold">Delete User</button>
-        <button className="px-6 py-3 bg-[#22333a] rounded-lg">Cancel</button>
+        <button
+          onClick={handleDelete}
+          className="px-6 py-3 bg-red-600 rounded-lg font-semibold"
+          disabled={!selectedUser || usernameConfirmation !== selectedUser?.name}
+        >
+          Delete User
+        </button>
+        <button type="button" className="px-6 py-3 bg-[#22333a] rounded-lg">Cancel</button>
       </div>
     </div>
   );

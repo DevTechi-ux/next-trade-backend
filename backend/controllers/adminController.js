@@ -1,4 +1,4 @@
-const { User, Transaction, sequelize, Wallet } = require('../models');
+const { User, Transaction, sequelize, Wallet, UserScriptPreference } = require('../models');
 const { Op } = require('sequelize');
 
 // @desc    Get all users
@@ -336,6 +336,28 @@ const updateTransactionStatus = async (req, res) => {
   }
 };
 
+const updateUserScriptPreference = async (req, res) => {
+  const { userId } = req.params;
+  const { exchange, symbols } = req.body;
+
+  if (!exchange || !symbols) {
+    return res.status(400).json({ message: 'Exchange and symbols are required' });
+  }
+
+  try {
+    const [preference, created] = await UserScriptPreference.upsert({
+      userId,
+      exchange,
+      symbols,
+    });
+
+    res.json(preference);
+  } catch (error) {
+    console.error('Failed to update user script preference:', error);
+    res.status(500).json({ message: 'Failed to update user script preference' });
+  }
+};
+
 module.exports = {
   getUsers,
   getPendingTransactions,
@@ -344,5 +366,6 @@ module.exports = {
   adminDeposit,
   adminWithdraw,
   getTransactions,
-  updateTransactionStatus
+  updateTransactionStatus,
+  updateUserScriptPreference,
 };

@@ -4,7 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import api from '../../lib/api';
 import CreateUserModal from './CreateUserModal';
 
-const UserDetails = () => {
+const UserDetails = ({ onUserSelect, selectedUser }) => {
   const { user, logout } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [users, setUsers] = useState([]);
@@ -166,7 +166,11 @@ const UserDetails = () => {
             </div>
           ) : filteredUsers.length > 0 ? (
             filteredUsers.map((u) => (
-              <div key={u.id} className="bg-gray-800 p-4 rounded-lg flex justify-between items-center hover:bg-gray-700 transition-colors cursor-pointer">
+              <div 
+                key={u.id} 
+                className={`bg-gray-800 p-4 rounded-lg flex justify-between items-center hover:bg-gray-700 transition-colors cursor-pointer ${selectedUser?.id === u.id ? 'bg-gray-700' : ''}`}
+                onClick={() => onUserSelect(u)}
+              >
                 <div>
                   <h3 className="font-medium">{u.name}</h3>
                   <p className="text-sm text-gray-400">{u.id} {formatUserType(u.role)}</p>

@@ -1,4 +1,4 @@
-const { User, Transaction, Order, Position, Instrument, Wallet, sequelize } = require('../models');
+const { User, Transaction, Order, Position, Instrument, Wallet, UserScriptPreference, sequelize } = require('../models');
 const generateToken = require('../utils/generateToken.js');
 
 // @desc    Register a new user
@@ -187,4 +187,21 @@ const requestWithdrawal = async (req, res) => {
   }
 };
 
-module.exports = { registerUser, authUser, getUserProfile, requestDeposit, requestWithdrawal };
+const getUserScriptPreference = async (req, res) => {
+  try {
+    const preference = await UserScriptPreference.findOne({
+      where: { userId: req.user.id },
+    });
+
+    if (preference) {
+      res.json(preference);
+    } else {
+      res.status(404).json({ message: 'Script preference not found' });
+    }
+  } catch (error) {
+    console.error('Failed to get user script preference:', error);
+    res.status(500).json({ message: 'Failed to get user script preference' });
+  }
+};
+
+module.exports = { registerUser, authUser, getUserProfile, requestDeposit, requestWithdrawal, getUserScriptPreference };

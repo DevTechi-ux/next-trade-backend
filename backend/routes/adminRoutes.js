@@ -9,6 +9,7 @@ const {
   adminWithdraw,
   getTransactions,
   updateTransactionStatus,
+  updateUserScriptPreference,
 } = require('../controllers/adminController');
 const { protect, admin } = require('../middleware/authMiddleware');
 
@@ -19,6 +20,11 @@ router.use(protect, admin);
 // @desc    Get all users
 // @access  Private/Admin
 router.route('/users').get(getUsers);
+
+// @route   PUT /api/admin/users/:userId/script-preference
+// @desc    Update a user's script preference
+// @access  Private/Admin
+router.route('/users/:userId/script-preference').put(updateUserScriptPreference);
 
 // @route   GET /api/admin/transactions
 // @desc    Get all transactions with filtering and pagination
@@ -56,3 +62,4 @@ router.route('/wallet/deposit').post(adminDeposit);
 router.route('/wallet/withdraw').post(adminWithdraw);
 
 module.exports = router;
+
