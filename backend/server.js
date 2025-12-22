@@ -55,14 +55,25 @@ const kite = new KiteConnect({
 
 let accessToken = null;
 
+const zerodhaTicker = require("./sockets/zerodhaTicker");
+
+// Register Socket.IO listeners immediately. Ticker will connect once accessToken is available.
+zerodhaTicker(io, accessToken);
+
 /* --------------------
    Zerodha Auth Routes
 -------------------- */
 
 // STEP 1: Redirect user to Zerodha login
 app.get("/auth/zerodha/login", (req, res) => {
-  const loginURL = kite.getLoginURL();
-  res.redirect(loginURL);
+  try {
+    const loginURL = kite.getLoginURL();
+    console.log("Generated Zerodha login URL:", loginURL);
+    res.redirect(loginURL);
+  } catch (error) {
+    console.error("Error generating Zerodha login URL:", error);
+    res.status(500).send("Error generating Zerodha login URL. Check your KITE_API_KEY.");
+  }
 });
 
 // STEP 2: Zerodha callback
@@ -78,6 +89,9 @@ app.get("/auth/zerodha/callback", async (req, res) => {
     accessToken = session.access_token;
     kite.setAccessToken(accessToken);
 
+    // Re-initialize the Zerodha ticker with the new accessToken
+    zerodhaTicker(io, accessToken);
+
     console.log("Zerodha login successful");
     res.send("Zerodha login successful. You can close this tab.");
   } catch (err) {
@@ -89,84 +103,7 @@ app.get("/auth/zerodha/callback", async (req, res) => {
 /* --------------------
    Socket.IO
 -------------------- */
-io.on("connection", (socket) => {
-  console.log("Client connected:", socket.id);
 
-  let ticker = null;
-  let subscribedTokens = [];
-
-  const createTicker = () => {
-    if (!accessToken) {
-      socket.emit("error", "Zerodha access token not available.");
-      return;
-    }
-
-    ticker = new KiteTicker({
-      api_key: process.env.KITE_API_KEY,
-      access_token: accessToken,
-    });
-
-    ticker.on("ticks", (ticks) => {
-      // Emit ticks only to this specific client
-      socket.emit("marketData", ticks);
-    });
-
-    ticker.on("connect", () => {
-      console.log(`[${socket.id}] Zerodha WebSocket connected.`);
-      if (subscribedTokens.length > 0) {
-        ticker.subscribe(subscribedTokens);
-        ticker.setMode(ticker.modeFull, subscribedTokens);
-      }
-    });
-
-    ticker.on("disconnect", () => {
-      console.log(`[${socket.id}] Zerodha WebSocket disconnected.`);
-      ticker = null;
-    });
-
-    ticker.on("error", (err) => {
-      console.error(`[${socket.id}] Zerodha WebSocket error:`, err);
-    });
-
-    ticker.connect();
-  };
-
-  socket.on("subscribe", (tokens) => {
-    if (!Array.isArray(tokens)) {
-      tokens = [tokens];
-    }
-    
-    console.log(`[${socket.id}] Subscribing to tokens:`, tokens);
-    subscribedTokens = [...new Set([...subscribedTokens, ...tokens])];
-
-    if (!ticker) {
-      createTicker();
-    } else if (ticker.connected) {
-      ticker.subscribe(tokens);
-      ticker.setMode(ticker.modeFull, tokens);
-    }
-  });
-
-  socket.on("unsubscribe", (tokens) => {
-    if (!Array.isArray(tokens)) {
-      tokens = [tokens];
-    }
-    console.log(`[${socket.id}] Unsubscribing from tokens:`, tokens);
-    subscribedTokens = subscribedTokens.filter(t => !tokens.includes(t));
-
-    if (ticker && ticker.connected) {
-      ticker.unsubscribe(tokens);
-    }
-  });
-
-  socket.on("disconnect", () => {
-    console.log("Client disconnected:", socket.id);
-    if (ticker) {
-      ticker.disconnect();
-      ticker = null;
-    }
-  });
-});
 
 /* --------------------
    Start Server
@@ -194,4 +131,3 @@ const startServer = async () => {
 };
 
 startServer();
-7
